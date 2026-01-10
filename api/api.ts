@@ -262,6 +262,13 @@ export const scanApi = {
     return response.data;
   },
 
+  // ✅ NEW: Ultra-fast check-in endpoint (1-2ms response)
+  fastCheckIn: async (qrCode: string, data: { type: string; scannedBy?: string; wasDelegate?: boolean }) => {
+    const response = await api.post(`/registrations/fast-checkin/${qrCode}`, data);
+    return response.data;
+  },
+
+  // ⚠️ OLD: Keeping for backward compatibility (but use fastCheckIn instead!)
   checkIn: async (qrCode: string, data: { type: string; scannedBy?: string }) => {
     const response = await api.post(`/registrations/checkin/${qrCode}`, data);
     return response.data;
@@ -269,6 +276,25 @@ export const scanApi = {
 
   distributeKit: async (qrCode: string) => {
     const response = await api.post(`/registrations/distribute-kit/${qrCode}`);
+    return response.data;
+  },
+
+  // ✅ NEW: Health check
+  healthCheck: async () => {
+    const response = await api.get('/registrations/admin/health');
+    return response.data;
+  },
+
+  // ✅ NEW: Pre-load cache
+  preloadCache: async () => {
+    const response = await api.post('/registrations/admin/preload-cache');
+    return response.data;
+  },
+
+  // ✅ NEW: Get statistics
+  getStatistics: async (includeBlockWise = false) => {
+    const url = includeBlockWise ? '/registrations/statistics?includeBlockWise=true' : '/registrations/statistics';
+    const response = await api.get(url);
     return response.data;
   },
 };

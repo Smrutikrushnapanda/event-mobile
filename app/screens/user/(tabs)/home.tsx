@@ -107,15 +107,35 @@ const HomePage = () => {
       {/* Pass scrollY to TabHeader */}
       <TabHeader scrollY={scrollY} />
 
-      {/* Scrollable Content */}
+      {/* Coming Soon Overlay */}
+      <View style={styles.overlay}>
+        <View style={styles.comingSoonContainer}>
+          <Ionicons 
+            name="time-outline" 
+            size={moderateScale(80)} 
+            color="#FFF" 
+            style={styles.comingSoonIcon}
+          />
+          <Text style={styles.comingSoonText}>Coming Soon</Text>
+          <Text style={styles.comingSoonSubtitle}>
+            We're preparing something amazing!
+          </Text>
+          <Text style={styles.comingSoonDescription}>
+            This page is currently under development and will be available soon.
+          </Text>
+        </View>
+      </View>
+
+      {/* Scrollable Content (semi-visible in background) */}
       <Animated.ScrollView
-        style={styles.scrollView}
+        style={[styles.scrollView, styles.blurredBackground]}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: false,
         })}
         scrollEventThrottle={16}
+        scrollEnabled={false} // Disable scrolling while overlay is active
       >
         {/* Welcome Banner */}
         <View style={[styles.welcomeBanner, { backgroundColor: theme.card }]}>
@@ -276,12 +296,62 @@ const createStyles = (theme: typeof DarkTheme) =>
   StyleSheet.create({
     container: {
       flex: 1,
+      position: 'relative',
     },
     scrollView: {
       flex: 1,
     },
+    blurredBackground: {
+      opacity: 0.3, // Make background content semi-transparent
+    },
     scrollContent: {
       paddingBottom: verticalScale(30),
+    },
+    overlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: 'rgba(0, 0, 0, 0.7)', // Dark semi-transparent overlay
+      zIndex: 10,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    comingSoonContainer: {
+      backgroundColor: 'rgba(0, 0, 0, 0.8)',
+      paddingHorizontal: horizontalScale(30),
+      paddingVertical: verticalScale(40),
+      borderRadius: moderateScale(20),
+      alignItems: 'center',
+      marginHorizontal: horizontalScale(20),
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+    },
+    comingSoonIcon: {
+      marginBottom: verticalScale(20),
+    },
+    comingSoonText: {
+      fontSize: moderateScale(36),
+      fontWeight: '800',
+      color: '#FFF',
+      marginBottom: verticalScale(12),
+      textAlign: 'center',
+      letterSpacing: 1,
+    },
+    comingSoonSubtitle: {
+      fontSize: moderateScale(18),
+      fontWeight: '600',
+      color: 'rgba(255, 255, 255, 0.9)',
+      marginBottom: verticalScale(8),
+      textAlign: 'center',
+    },
+    comingSoonDescription: {
+      fontSize: moderateScale(14),
+      color: 'rgba(255, 255, 255, 0.7)',
+      textAlign: 'center',
+      lineHeight: moderateScale(22),
+      maxWidth: moderateScale(300),
     },
     welcomeBanner: {
       marginHorizontal: horizontalScale(20),
