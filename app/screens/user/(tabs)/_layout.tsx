@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { Animated, Platform, StyleSheet, TouchableOpacity, View } from "react-native";
-import { horizontalScale, moderateScale, verticalScale } from "../../../../utils/metrics";
-import { useTheme } from "../../../contexts/ThemeContext";
+import { horizontalScale, moderateScale, verticalScale } from "@/utils/metrics";
+import { useTheme } from "@/app/contexts/ThemeContext";
 
 function CustomTabBar({ state, descriptors, navigation }: any) {
   const { theme } = useTheme();
@@ -29,7 +29,7 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
 
   return (
     <View style={[styles.tabBar, { backgroundColor: theme.tabBar, borderTopColor: theme.border }]}>
-      {state.routes.map((route: any, index: number) => {
+      {state. routes.map((route: any, index: number) => {
         const { options } = descriptors[route.key];
         const isFocused = state.index === index;
         const isScanner = route.name === "scan";
@@ -84,7 +84,7 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
               <Ionicons
                 name={iconName}
                 size={moderateScale(22)}
-                color={isFocused ? theme.primary : theme.mutedText}
+                color={isFocused ? theme.primary :  theme.mutedText}
               />
             </Animated.View>
           </TouchableOpacity>
@@ -97,7 +97,7 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={(props) => <CustomTabBar {...props} />}
+      tabBar={(props) => <CustomTabBar {... props} />}
       screenOptions={{
         headerShown: false,
       }}
@@ -117,7 +117,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="report"
         options={{
-          title: "Report",
+          title:  "Report",
         }}
       />
     </Tabs>
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
+    shadowOpacity:  0.1,
     shadowRadius: 8,
     elevation: 10,
   },
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  scannerButtonContainer: {
+  scannerButtonContainer:  {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity:  0.3,
     shadowRadius: 8,
     elevation: 8,
     borderWidth: horizontalScale(4),

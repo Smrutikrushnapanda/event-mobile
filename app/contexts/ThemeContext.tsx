@@ -1,79 +1,44 @@
 // app/contexts/ThemeContext.tsx
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
-import { Appearance } from "react-native";
-import {
-  ThemeMode,
-  ThemeType,
-  Themes,
-  getSystemTheme,
-} from "../constants/color";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { ThemeMode, Themes, ThemeType } from "../constants/color";
 
 interface ThemeContextType {
   theme: ThemeType;
   themeMode: ThemeMode;
-  setThemeMode: (mode: ThemeMode) => void;
+  toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [themeMode, setThemeModeState] = useState<ThemeMode>("system");
-  const [theme, setTheme] = useState<ThemeType>(getSystemTheme());
+export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [themeMode, setThemeMode] = useState<ThemeMode>("light");
 
   useEffect(() => {
     loadTheme();
   }, []);
 
-  useEffect(() => {
-    applyTheme(themeMode);
-
-    // Listen to system theme change
-    const subscription = Appearance.addChangeListener(() => {
-      if (themeMode === "system") {
-        setTheme(getSystemTheme());
-      }
-    });
-
-    return () => subscription.remove();
-  }, [themeMode]);
-
   const loadTheme = async () => {
-    const savedTheme = await AsyncStorage.getItem("themeMode");
-    if (savedTheme) {
-      setThemeModeState(savedTheme as ThemeMode);
+    try {
+      const savedTheme = await AsyncStorage.getItem("theme");
+      if (savedTheme) {
+        setThemeMode(savedTheme as ThemeMode);
+      }
+    } catch (error) {
+      console.error("Error loading theme:", error);
     }
   };
 
-  const applyTheme = async (mode: ThemeMode) => {
-    let selectedTheme: ThemeType;
-
-    if (mode === "system") {
-      selectedTheme = getSystemTheme();
-    } else {
-      selectedTheme = Themes[mode];
-    }
-
-    setTheme(selectedTheme);
-    setThemeModeState(mode);
-    await AsyncStorage.setItem("themeMode", mode);
+  const toggleTheme = async () => {
+    const newTheme = themeMode === "light" ? "dark" : "light";
+    setThemeMode(newTheme);
+    await AsyncStorage.setItem("theme", newTheme);
   };
+
+  const theme = Themes[themeMode];
 
   return (
-    <ThemeContext.Provider
-      value={{
-        theme,
-        themeMode,
-        setThemeMode: applyTheme,
-      }}
-    >
+    <ThemeContext.Provider value={{ theme, themeMode, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

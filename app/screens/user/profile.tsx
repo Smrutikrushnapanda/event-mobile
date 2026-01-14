@@ -15,6 +15,15 @@ import { useTheme } from "../../contexts/ThemeContext";
 import { useAuthStore } from "@/store/authStore";
 import { volunteerApi } from "@/api/api";
 
+// Helper function to add opacity to hex colors
+const addOpacityToHex = (hex:  string, opacity: number): string => {
+  const hexColor = hex.replace("#", "");
+  const r = parseInt(hexColor.substring(0, 2), 16);
+  const g = parseInt(hexColor.substring(2, 4), 16);
+  const b = parseInt(hexColor.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+};
+
 const ProfilePage = () => {
   const { theme, themeMode, setThemeMode } = useTheme(); // ✅ Add setThemeMode
   const router = useRouter();
@@ -22,7 +31,7 @@ const ProfilePage = () => {
   const { volunteer, logout, isAuthenticated } = useAuthStore();
 
   React.useEffect(() => {
-    if (!isAuthenticated || !volunteer) {
+    if (! isAuthenticated || !volunteer) {
       router.replace("/screens/(auth)/LoginScreen");
     }
   }, [isAuthenticated, volunteer]);
@@ -89,7 +98,7 @@ const ProfilePage = () => {
     );
   };
 
-  const ProfileItem = ({ icon, label, value }: { icon: string; label: string; value: string }) => (
+  const ProfileItem = ({ icon, label, value }: { icon: string; label:  string; value: string }) => (
     <View style={styles.profileItem}>
       <View style={styles.profileItemLeft}>
         <Ionicons name={icon as any} size={moderateScale(20)} color={theme.primary} />
@@ -101,8 +110,8 @@ const ProfilePage = () => {
 
   const StatCard = ({ icon, label, value, color }: { icon: string; label: string; value: string; color: string }) => (
     <View style={[styles.statCard, { backgroundColor: theme.card }]}>
-      <View style={[styles.statIconContainer, { backgroundColor: color + "20" }]}>
-        <Ionicons name={icon as any} size={moderateScale(20)} color={color} /> {/* Smaller icon */}
+      <View style={[styles.statIconContainer, { backgroundColor: addOpacityToHex(color, 0.12) }]}>
+        <Ionicons name={icon as any} size={moderateScale(20)} color={color} />
       </View>
       <Text style={[styles.statValue, { color: theme.text }]}>{value}</Text>
       <Text style={[styles.statLabel, { color: theme.mutedText }]}>{label}</Text>
@@ -155,10 +164,10 @@ const ProfilePage = () => {
               }} 
               style={styles.profileImage} 
             />
-            <View style={[styles.statusIndicator, { backgroundColor: theme.success }]} />
+            <View style={[styles.statusIndicator, { backgroundColor: theme. success }]} />
           </View>
           <Text style={[styles.profileName, { color: theme.text }]}>{fullName}</Text>
-          <Text style={[styles.profileDesignation, { color: theme.mutedText }]}>
+          <Text style={[styles.profileDesignation, { color: theme. mutedText }]}>
             {volunteer.assignedRole || volunteer.department}
           </Text>
         </View>
@@ -168,20 +177,20 @@ const ProfilePage = () => {
           <StatCard
             icon="business"
             label="Department"
-            value={volunteer.department.split(' ')[0]}
-            color={theme.primary}
+            value={volunteer.department. split(' ')[0]}
+            color={theme. primary}
           />
           <StatCard
             icon="checkmark-done"
             label="Status"
-            value={volunteer.status.charAt(0).toUpperCase() + volunteer.status.slice(1)}
+            value={volunteer.status. charAt(0).toUpperCase() + volunteer.status.slice(1)}
             color={theme.success}
           />
           <StatCard
             icon="calendar"
             label="Age"
-            value={volunteer.age.toString()}
-            color={theme.accent}
+            value={volunteer.age. toString()}
+            color={theme. accent}
           />
         </View>
 
@@ -222,7 +231,7 @@ const ProfilePage = () => {
 
         {/* Quick Actions */}
         <View style={[styles.section, { backgroundColor: theme.card }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Quick Actions</Text>
+          <Text style={[styles. sectionTitle, { color: theme.text }]}>Quick Actions</Text>
           <TouchableOpacity style={styles.actionButton} activeOpacity={0.7}>
             <Ionicons name="document-text" size={moderateScale(20)} color={theme.primary} />
             <Text style={[styles.actionButtonText, { color: theme.text }]}>
@@ -249,12 +258,12 @@ const ProfilePage = () => {
             onPress={handleThemeChange}
           >
             <Ionicons 
-              name={themeMode === "dark" ? "moon" : themeMode === "light" ? "sunny" : "contrast"} 
+              name={themeMode === "dark" ? "moon" :  themeMode === "light" ? "sunny" : "contrast"} 
               size={moderateScale(20)} 
               color={theme.primary} 
             />
-            <Text style={[styles.actionButtonText, { color: theme.text }]}>
-              Theme: {themeMode.charAt(0).toUpperCase() + themeMode.slice(1)}
+            <Text style={[styles.actionButtonText, { color: theme. text }]}>
+              Theme:  {themeMode. charAt(0).toUpperCase() + themeMode.slice(1)}
             </Text>
             <Ionicons name="chevron-forward" size={moderateScale(20)} color={theme.mutedText} />
           </TouchableOpacity>
@@ -274,10 +283,10 @@ const ProfilePage = () => {
   );
 };
 
-const createStyles = (theme: any) =>
+const createStyles = (theme:  any) =>
   StyleSheet.create({
     container: {
-      flex: 1,
+      flex:  1,
     },
     header: {
       flexDirection: "row",
@@ -301,8 +310,8 @@ const createStyles = (theme: any) =>
       color: "#fff",
     },
     headerRight: {
-      flexDirection: "row",
-      alignItems: "center",
+      flexDirection:  "row",
+      alignItems:  "center",
     },
     headerButton: {
       padding: moderateScale(4),
@@ -314,7 +323,7 @@ const createStyles = (theme: any) =>
     editButton: {
       // Keep existing edit button style
     },
-    scrollView: {
+    scrollView:  {
       flex: 1,
     },
     scrollContent: {
@@ -329,7 +338,7 @@ const createStyles = (theme: any) =>
       elevation: 2,
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.1,
+      shadowOpacity:  0.1,
       shadowRadius: 2,
     },
     profileImageContainer: {
@@ -344,12 +353,12 @@ const createStyles = (theme: any) =>
       borderColor: "#fff",
     },
     statusIndicator: {
-      position: "absolute",
+      position:  "absolute",
       bottom: moderateScale(4),
       right: moderateScale(4),
       width: moderateScale(20),
       height: moderateScale(20),
-      borderRadius: moderateScale(10),
+      borderRadius:  moderateScale(10),
       borderWidth: 3,
       borderColor: "#fff",
     },
@@ -358,7 +367,7 @@ const createStyles = (theme: any) =>
       fontWeight: "700",
       marginBottom: verticalScale(4),
     },
-    profileDesignation: {
+    profileDesignation:  {
       fontSize: moderateScale(14),
       fontWeight: "500",
     },
@@ -377,7 +386,7 @@ const createStyles = (theme: any) =>
       elevation: 2,
       shadowColor: "#000",
       shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.1,
+      shadowOpacity:  0.1,
       shadowRadius: 2,
     },
     statIconContainer: {
@@ -446,7 +455,7 @@ const createStyles = (theme: any) =>
     },
     actionButtonText: {
       flex: 1,
-      fontSize: moderateScale(15),
+      fontSize:  moderateScale(15),
       marginLeft: horizontalScale(12),
       fontWeight: "500",
     },
@@ -458,9 +467,9 @@ const createStyles = (theme: any) =>
       borderRadius: moderateScale(12),
       marginTop: verticalScale(10),
     },
-    logoutButtonText: {
+    logoutButtonText:  {
       color: "#fff",
-      fontSize: moderateScale(16),
+      fontSize:  moderateScale(16),
       fontWeight: "600",
       marginLeft: horizontalScale(8),
     },
