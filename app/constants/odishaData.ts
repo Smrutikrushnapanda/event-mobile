@@ -1,7 +1,7 @@
 export const odishaDistricts = [
   'Angul', 'Balangir', 'Balasore', 'Bargarh', 'Bhadrak', 'Boudh',
   'Cuttack', 'Deogarh', 'Dhenkanal', 'Gajapati', 'Ganjam', 'Jagatsinghpur',
-  'Jajpur', 'Jharsuguda', 'Kalahandi', 'Kandhamal', 'Kendrapara', 'Kendujhar',
+  'Jajapur', 'Jharsuguda', 'Kalahandi', 'Kandhamal', 'Kendrapara', 'Kendujhar',
   'Khordha', 'Koraput', 'Malkangiri', 'Mayurbhanj', 'Nabarangpur', 'Nayagarh',
   'Nuapada', 'Puri', 'Rayagada', 'Sambalpur', 'Subarnapur', 'Sundargarh',
 ];
@@ -77,10 +77,10 @@ export const odishaBlocks: Record<string, string[]> = {
     "Raghunathpur", "Tirtol"
   ],
 
-  Jajpur: [
+  Jajapur: [
     "Badachana", "Bari", "Binjharpur",
     "Danagadi", "Dasarathpur", "Dharmasala",
-    "Jajpur", "Korei", "Rasulpur", "Sukinda"
+    "Jajapur", "Korei", "Rasulpur", "Sukinda"
   ],
 
   Jharsuguda: [
@@ -201,14 +201,7 @@ export const odishaBlocks: Record<string, string[]> = {
 
 
 export const odishaDepartments = [
-  'Agriculture & Farmers Empowerment',
-  'Health & Family Welfare',
-  'Education',
-  'Rural Development',
-  'Women & Child Development',
-  'Tourism',
-  'Sports & Youth Services',
-  'General',
+  'Fisheries & Animal Resources Development Department',
 ];
 
 export const genderOptions = ['Male', 'Female', 'Other'];
