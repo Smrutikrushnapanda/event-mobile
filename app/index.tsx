@@ -7,7 +7,8 @@ import {
   Text, 
   View, 
   Animated,
-  Dimensions 
+  Dimensions,
+  BackHandler,
 } from "react-native";
 import { useLanguage } from "./contexts/LanguageContext";
 import { useTheme } from "./contexts/ThemeContext";
@@ -81,10 +82,10 @@ export default function Index() {
 
     // Navigate after animations
     const timer = setTimeout(() => {
-      // Check if user is already logged in
+      // ✅ Check if user is already logged in - GO TO SCAN PAGE
       if (isAuthenticated && accessToken) {
-        console.log('✅ User already authenticated, redirecting to home...');
-        router.replace("/screens/user/(tabs)/home");
+        console.log('✅ User already authenticated, redirecting to scan page...');
+        router.replace("/screens/user/(tabs)/scan");
       } else {
         console.log('❌ No auth token found, redirecting to login...');
         router.replace("/screens/(auth)/LoginScreen");

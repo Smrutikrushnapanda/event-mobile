@@ -95,6 +95,15 @@ export interface UniversalCheckInResponse {
       dinner: boolean;
       session: boolean;
     };
+    todaysCheckIns?: Array<{
+      id: string;
+      type: 'entry' | 'lunch' | 'dinner' | 'session';
+      scannedAt: string;
+      scannedBy: string;
+      wasBehalf: boolean;
+      wasEdited: boolean;
+      originalType?: string;
+    }>;
   };
 }
 
@@ -261,6 +270,61 @@ export const scanApi = {
         console.error('Request Setup Error:', error.message);
         console.error('====================================');
         throw new Error(error.message || 'Failed to check-in');
+      }
+    }
+  },
+
+  editCheckIn: async (
+    checkInId: string,
+    newType: 'lunch' | 'dinner' | 'session',
+    editedBy: string
+  ): Promise<any> => {
+    try {
+      console.log('====================================');
+      console.log('✏️ EDIT CHECK-IN');
+      console.log('====================================');
+      console.log('Check-in ID:', checkInId);
+      console.log('New Type:', newType);
+      console.log('Edited By:', editedBy);
+      console.log('====================================');
+
+      const response = await api.patch(
+        `/universal-checkin/check-in/${checkInId}/edit`,
+        {
+          newType,
+          editedBy,
+        }
+      );
+
+      console.log('====================================');
+      console.log('✅ EDIT SUCCESSFUL');
+      console.log('====================================');
+      console.log('Response:', JSON.stringify(response.data, null, 2));
+      console.log('====================================');
+
+      return response.data;
+    } catch (error: any) {
+      console.error('====================================');
+      console.error('❌ EDIT CHECK-IN ERROR');
+      console.error('====================================');
+      console.error('Error:', error);
+
+      if (error.response) {
+        console.error('Status Code:', error.response.status);
+        console.error('Response Data:', JSON.stringify(error.response.data, null, 2));
+        
+        const errorMessage = error.response.data?.message || 'Edit failed';
+        console.error('Error Message:', errorMessage);
+        console.error('====================================');
+        throw new Error(errorMessage);
+      } else if (error.request) {
+        console.error('Network Error - No response received');
+        console.error('====================================');
+        throw new Error('Cannot connect to server');
+      } else {
+        console.error('Request Setup Error:', error.message);
+        console.error('====================================');
+        throw new Error(error.message || 'Failed to edit check-in');
       }
     }
   },

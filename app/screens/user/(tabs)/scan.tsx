@@ -16,7 +16,8 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme
+  useColorScheme,
+  BackHandler,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -33,8 +34,8 @@ interface Particle {
 }
 
 export default function ScanScreen() {
-  const systemColorScheme = useColorScheme() ??  "light";
-  const theme = systemColorScheme === "dark" ?  DarkTheme : LightTheme;
+  const systemColorScheme = useColorScheme() ?? "light";
+  const theme = systemColorScheme === "dark" ? DarkTheme : LightTheme;
   const router = useRouter();
   
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
@@ -44,12 +45,43 @@ export default function ScanScreen() {
   const [particles, setParticles] = useState<Particle[]>([]);
   
   const scanLockRef = useRef(false);
-  const scrollY = useRef(new Animated. Value(0)).current;
-  const particleAnimationsRef = useRef<Animated. CompositeAnimation[]>([]);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const particleAnimationsRef = useRef<Animated.CompositeAnimation[]>([]);
+
+  // ✅ Handle back button to close app
+  useEffect(() => {
+    const backAction = () => {
+      // ✅ If camera is open, close camera
+      if (showCamera) {
+        setShowCamera(false);
+        setScanned(false);
+        scanLockRef.current = false;
+        return true; // Prevent default behavior
+      }
+      BackHandler.exitApp()
+      // ✅ If on scan screen, close app
+      // Alert.alert("Exit App", "Do you want to exit?", [
+      //   {
+      //     text: "Cancel",
+      //     onPress: () => null,
+      //     style: "cancel"
+      //   },
+      //   { text: "YES", onPress: () => BackHandler.exitApp() }
+      // ]);
+      return true; // Prevent default behavior
+    };
+
+    const backHandler = BackHandler.addEventListener(
+      "hardwareBackPress",
+      backAction
+    );
+
+    return () => backHandler.remove();
+  }, [showCamera]);
 
   // Generate random particles
   const generateParticles = () => {
-    const newParticles:  Particle[] = [];
+    const newParticles: Particle[] = [];
     const particleCount = 8;
     const cardWidth = horizontalScale(350);
     const cardHeight = verticalScale(380);
@@ -78,7 +110,7 @@ export default function ScanScreen() {
 
   // Animate particles with loop
   const animateParticles = (particlesToAnimate: Particle[]) => {
-    particleAnimationsRef.current. forEach(anim => anim.stop());
+    particleAnimationsRef.current.forEach(anim => anim.stop());
     particleAnimationsRef.current = [];
 
     particlesToAnimate.forEach((particle) => {
@@ -86,7 +118,7 @@ export default function ScanScreen() {
         const animation = Animated.sequence([
           Animated.delay(particle.delay),
           Animated.timing(particle.animatedValue, {
-            toValue:  1,
+            toValue: 1,
             duration: particle.duration,
             useNativeDriver: true,
           }),
@@ -129,7 +161,7 @@ export default function ScanScreen() {
     if (scanLockRef.current) return;
     scanLockRef.current = true;
 
-    const qrCode = result.data?. trim();
+    const qrCode = result.data?.trim();
     console.log("📷 QR Code Scanned:", qrCode);
 
     setShowCamera(false);
@@ -147,7 +179,7 @@ export default function ScanScreen() {
   const handleManualSubmit = () => {
     const trimmedQRCode = manualQRCode.trim();
     
-    if (! trimmedQRCode) {
+    if (!trimmedQRCode) {
       Alert.alert("Input Required", "Please enter a QR code");
       return;
     }
@@ -181,14 +213,14 @@ export default function ScanScreen() {
       outputRange: [particle.startY + cardHeight, -50],
     });
 
-    const translateX = particle.animatedValue. interpolate({
-      inputRange:  [0, 0.5, 1],
+    const translateX = particle.animatedValue.interpolate({
+      inputRange: [0, 0.5, 1],
       outputRange: [particle.startX, particle.startX + horizontalScale(30), particle.startX - horizontalScale(20)],
     });
 
     const opacity = particle.animatedValue.interpolate({
       inputRange: [0, 0.1, 0.9, 1],
-      outputRange:  [0, 1, 1, 0],
+      outputRange: [0, 1, 1, 0],
     });
 
     const rotation = particle.animatedValue.interpolate({
@@ -197,7 +229,7 @@ export default function ScanScreen() {
     });
 
     const particleStyle = {
-      transform:  [{ translateX }, { translateY }, { rotate:  rotation }],
+      transform: [{ translateX }, { translateY }, { rotate: rotation }],
       opacity,
     };
 
@@ -235,7 +267,7 @@ export default function ScanScreen() {
 
         <View style={styles.cameraContainer}>
           <CameraView
-            style={styles. camera}
+            style={styles.camera}
             onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
             barcodeScannerSettings={{
               barcodeTypes: ["qr"],
@@ -274,9 +306,9 @@ export default function ScanScreen() {
         >
           <LinearGradient
             colors={theme.gradients.primary}
-            start={{ x: 0, y:  0 }}
+            start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles. scanCard}
+            style={styles.scanCard}
           >
             {/* Animated Particles */}
             <View style={styles.particlesContainer}>
@@ -293,7 +325,7 @@ export default function ScanScreen() {
                 <View style={styles.qrCorner1} />
                 <View style={styles.qrCorner2} />
                 <View style={styles.qrCorner3} />
-                <View style={styles. qrCorner4} />
+                <View style={styles.qrCorner4} />
                 <Ionicons name="qr-code-outline" size={moderateScale(80)} color="rgba(255,255,255,0.3)" />
               </View>
             </View>
@@ -315,10 +347,10 @@ export default function ScanScreen() {
           <View style={styles.manualInputHeader}>
             <Ionicons name="keypad-outline" size={moderateScale(20)} color={theme.mutedText} />
             <Text style={[styles.manualInputTitle, { color: theme.text }]}>
-             QR code Entry 
+              QR code Entry 
             </Text>
           </View>
-          <Text style={[styles.manualInputSubtitle, { color: theme. mutedText }]}>
+          <Text style={[styles.manualInputSubtitle, { color: theme.mutedText }]}>
             Enter QR code 
           </Text>
           
@@ -327,7 +359,7 @@ export default function ScanScreen() {
               style={[styles.manualInput, { 
                 backgroundColor: theme.background, 
                 color: theme.text,
-                borderColor: theme. border 
+                borderColor: theme.border 
               }]}
               placeholder="Enter QR Code (e.g., EVENT-8FE0GM89FQ3)"
               placeholderTextColor={theme.mutedText}
@@ -344,7 +376,7 @@ export default function ScanScreen() {
                 backgroundColor: manualQRCode.trim() ? theme.primary : theme.border 
               }]}
               onPress={handleManualSubmit}
-              disabled={!manualQRCode. trim()}
+              disabled={!manualQRCode.trim()}
             >
               <Ionicons 
                 name="arrow-forward" 
@@ -376,7 +408,7 @@ export default function ScanScreen() {
 
         {/* Instructions Section */}
         <View style={[styles.instructionsSection, { backgroundColor: theme.card }]}>
-          <Text style={[styles.sectionTitle, { color: theme. text }]}>4-Step Attendance</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>4-Step Attendance</Text>
           
           {[
             { activity: 'entry', label: 'Entry', color: theme.primary, icon: 'log-in' },
@@ -403,7 +435,7 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
   container: { flex: 1 },
   scrollView: { flex: 1 },
   scrollContent: { paddingBottom: verticalScale(30) },
-  scanCardContainer:  {
+  scanCardContainer: {
     paddingHorizontal: horizontalScale(20),
     marginTop: verticalScale(20),
     marginBottom: verticalScale(24),
@@ -421,7 +453,7 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
   particlesContainer: {
     position: 'absolute',
     top: 0,
-    left:  0,
+    left: 0,
     right: 0,
     bottom: 0,
     overflow: 'hidden',
@@ -447,7 +479,7 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.1)",
   },
   qrIconContainer: { marginTop: verticalScale(40), marginBottom: verticalScale(40), zIndex: 2 },
-  qrFrame:  {
+  qrFrame: {
     width: moderateScale(200),
     height: moderateScale(200),
     justifyContent: "center",
@@ -466,17 +498,17 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
     width: moderateScale(40), height: moderateScale(40),
     borderTopWidth: 4, borderRightWidth: 4,
     borderColor: "rgba(255,255,255,0.8)",
-    borderTopRightRadius:  moderateScale(8),
+    borderTopRightRadius: moderateScale(8),
   },
   qrCorner3: {
-    position: "absolute", bottom: 0, left:  0,
+    position: "absolute", bottom: 0, left: 0,
     width: moderateScale(40), height: moderateScale(40),
     borderBottomWidth: 4, borderLeftWidth: 4,
     borderColor: "rgba(255,255,255,0.8)",
-    borderBottomLeftRadius:  moderateScale(8),
+    borderBottomLeftRadius: moderateScale(8),
   },
   qrCorner4: {
-    position: "absolute", bottom: 0, right:  0,
+    position: "absolute", bottom: 0, right: 0,
     width: moderateScale(40), height: moderateScale(40),
     borderBottomWidth: 4, borderRightWidth: 4,
     borderColor: "rgba(255,255,255,0.8)",
@@ -515,7 +547,7 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
     elevation: 2,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity:  0.1,
+    shadowOpacity: 0.1,
     shadowRadius: 2,
   },
   manualInputHeader: {
@@ -525,14 +557,14 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
     marginBottom: verticalScale(4),
   },
   manualInputTitle: {
-    fontSize:  moderateScale(16),
+    fontSize: moderateScale(16),
     fontWeight: "700",
   },
   manualInputSubtitle: {
     fontSize: moderateScale(12),
     marginBottom: verticalScale(12),
   },
-  manualInputContainer:  {
+  manualInputContainer: {
     flexDirection: 'row',
     gap: horizontalScale(8),
   },
@@ -559,7 +591,7 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
   },
   
   statsContainer: {
-    flexDirection:  "row",
+    flexDirection: "row",
     paddingHorizontal: horizontalScale(20),
     gap: horizontalScale(12),
     marginBottom: verticalScale(20),
@@ -576,19 +608,19 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
     shadowRadius: 2,
   },
   statIconBg: {
-    width:  moderateScale(48),
+    width: moderateScale(48),
     height: moderateScale(48),
     borderRadius: moderateScale(24),
     justifyContent: "center",
     alignItems: "center",
     marginBottom: verticalScale(8),
   },
-  statValue:  {
+  statValue: {
     fontSize: moderateScale(18),
     fontWeight: "700",
     marginBottom: verticalScale(4),
   },
-  statLabel:  {
+  statLabel: {
     fontSize: moderateScale(11),
     fontWeight: "500",
     textAlign: "center",
@@ -600,7 +632,7 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
     elevation: 2,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity:  0.1,
+    shadowOpacity: 0.1,
     shadowRadius: 2,
   },
   sectionTitle: {
@@ -628,7 +660,7 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
   },
   instructionText: {
     flex: 1,
-    fontSize:  moderateScale(13),
+    fontSize: moderateScale(13),
     lineHeight: moderateScale(18),
   },
   backButton: {

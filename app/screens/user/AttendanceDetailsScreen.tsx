@@ -19,6 +19,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { scanApi, UniversalCheckInResponse } from "@/api/api";
+import EditCheckInModal from "@/app/components/EditCheckInModal";
 
 type ActivityType = "entry" | "lunch" | "dinner" | "session";
 type AttendeeType = "FARMER" | "GUEST";
@@ -28,6 +29,17 @@ interface CheckInHistory {
   lunch?: boolean;
   dinner?: boolean;
   session?: boolean;
+}
+
+interface TodaysCheckIn {
+  id: string;
+  type: 'entry' | 'lunch' | 'dinner' | 'session';
+  scannedAt: string;
+  scannedBy: string;
+  wasBehalf: boolean;
+  wasEdited: boolean;
+  originalType?: string;
+  checkInDate?: string;
 }
 
 interface AttendeeData {
@@ -50,6 +62,19 @@ interface AttendeeData {
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000';
 
+const getTodayDateString = (): string => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const isToday = (dateString: string): boolean => {
+  const today = getTodayDateString();
+  return dateString === today;
+};
+
 export default function AttendanceDetailsScreen() {
   const systemColorScheme = useColorScheme() ?? "light";
   const theme = systemColorScheme === "dark" ? DarkTheme : LightTheme;
@@ -63,28 +88,79 @@ export default function AttendanceDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [checkInHistory, setCheckInHistory] = useState<CheckInHistory>({});
   const [selectedActivity, setSelectedActivity] = useState<ActivityType>("entry");
+  const [todaysCheckIns, setTodaysCheckIns] = useState<TodaysCheckIn[]>([]);
   
   const [successMessage, setSuccessMessage] = useState<string>("");
   const successOpacity = useRef(new Animated.Value(0)).current;
 
-  // ✅ Behalf Toggle State (Default: FALSE)
   const [isBehalfMode, setIsBehalfMode] = useState(false);
-  
-  // ✅ Behalf Form State
   const [behalfName, setBehalfName] = useState("");
   const [behalfMobile, setBehalfMobile] = useState("");
   const [behalfGender, setBehalfGender] = useState<'male' | 'female' | 'others'>('male');
 
-  // ✅ Load data on mount
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [selectedCheckInForEdit, setSelectedCheckInForEdit] = useState<{
+    id: string;
+    type: string;
+  } | null>(null);
+
+  const getNextIncompleteActivity = (history: CheckInHistory): ActivityType | null => {
+    if (!history.entry) return "entry";
+    return null;
+  };
+
+  const getSuggestedActivity = (history: CheckInHistory): ActivityType | null => {
+    if (!history.entry) return "entry";
+    if (!history.lunch) return "lunch";
+    if (!history.dinner) return "dinner";
+    if (!history.session) return "session";
+    return null;
+  };
+
+  const allActivitiesComplete = (history: CheckInHistory): boolean => {
+    return !!(history.entry && history.lunch && history.dinner && history.session);
+  };
+
+  const buildCheckInHistoryFromToday = (checkIns: TodaysCheckIn[]): CheckInHistory => {
+    const today = getTodayDateString();
+    const todayCheckIns = checkIns.filter(c => c.checkInDate === today);
+    
+    const history: CheckInHistory = {
+      entry: todayCheckIns.some(c => c.type === 'entry'),
+      lunch: todayCheckIns.some(c => c.type === 'lunch'),
+      dinner: todayCheckIns.some(c => c.type === 'dinner'),
+      session: todayCheckIns.some(c => c.type === 'session'),
+    };
+
+    console.log('✅ Today\'s check-in history:', history);
+    console.log('✅ Today\'s date:', today);
+    console.log('✅ Filtered today\'s check-ins:', todayCheckIns);
+    
+    return history;
+  };
+
+  const hasLoadedRef = useRef(false);
+  const qrCodeFromParams = params.qrCode as string;
+
   useEffect(() => {
+    if (hasLoadedRef.current) {
+      console.log('⏸️ Already loaded, skipping');
+      return;
+    }
+
+    if (!qrCodeFromParams) {
+      console.error('❌ No QR code provided');
+      router.back();
+      return;
+    }
+
     const loadAttendeeData = async () => {
       try {
-        const scannedQrCode = params.qrCode as string;
-        console.log('🔍 Loading data for QR:', scannedQrCode);
+        console.log('🔍 Loading data for QR:', qrCodeFromParams);
         
-        setQrCode(scannedQrCode);
+        setQrCode(qrCodeFromParams);
         
-        const response: UniversalCheckInResponse = await scanApi.universalLookup(scannedQrCode);
+        const response: UniversalCheckInResponse = await scanApi.universalLookup(qrCodeFromParams);
 
         console.log('📦 Lookup response:', response);
 
@@ -100,7 +176,7 @@ export default function AttendanceDetailsScreen() {
           block: data.block,
           district: data.district,
           photoUrl: data.photoUrl,
-          qrCode: data.qrCode || scannedQrCode,
+          qrCode: data.qrCode || qrCodeFromParams,
           isAssigned: data.isAssigned,
           sequenceNumber: data.sequenceNumber,
           behalfName: data.behalfName,
@@ -109,28 +185,29 @@ export default function AttendanceDetailsScreen() {
           isBehalfAttending: data.isBehalfAttending,
         });
 
-        // ✅ Pre-fill behalf data if exists
         if (data.behalfName && data.behalfMobile && data.behalfGender) {
           setBehalfName(data.behalfName);
           setBehalfMobile(data.behalfMobile);
           setBehalfGender(data.behalfGender as 'male' | 'female' | 'others');
         }
 
-        const history: CheckInHistory = {
-          entry: data.hasCheckedIn?.entry || false,
-          lunch: data.hasCheckedIn?.lunch || false,
-          dinner: data.hasCheckedIn?.dinner || false,
-          session: data.hasCheckedIn?.session || false,
-        };
+        const allCheckIns: TodaysCheckIn[] = response.data.todaysCheckIns || [];
+        setTodaysCheckIns(allCheckIns);
 
-        console.log('✅ Check-in history from lookup:', history);
+        const history = buildCheckInHistoryFromToday(allCheckIns);
         setCheckInHistory(history);
 
-        const nextActivity = getNextIncompleteActivity(history);
-        if (nextActivity) {
-          setSelectedActivity(nextActivity);
+        const mandatoryActivity = getNextIncompleteActivity(history);
+        if (mandatoryActivity) {
+          setSelectedActivity(mandatoryActivity);
+        } else {
+          const suggested = getSuggestedActivity(history);
+          if (suggested) {
+            setSelectedActivity(suggested);
+          }
         }
 
+        hasLoadedRef.current = true;
         setLoading(false);
       } catch (error: any) {
         console.error('❌ Failed to load attendee data:', error);
@@ -146,19 +223,7 @@ export default function AttendanceDetailsScreen() {
     };
     
     loadAttendeeData();
-  }, [params]);
-
-  const getNextIncompleteActivity = (history: CheckInHistory): ActivityType | null => {
-    if (!history.entry) return "entry";
-    if (!history.lunch) return "lunch";
-    if (!history.dinner) return "dinner";
-    if (!history.session) return "session";
-    return null;
-  };
-
-  const allActivitiesComplete = (history: CheckInHistory): boolean => {
-    return !!(history.entry && history.lunch && history.dinner && history.session);
-  };
+  }, [qrCodeFromParams]);
 
   const showSuccessToast = (message: string) => {
     setSuccessMessage(message);
@@ -187,7 +252,6 @@ export default function AttendanceDetailsScreen() {
     return activityMap[activity];
   };
 
-  // ✅ Validate behalf form
   const validateBehalfForm = (): boolean => {
     if (!behalfName.trim()) {
       Alert.alert("Validation Error", "Please enter behalf person's name");
@@ -204,18 +268,19 @@ export default function AttendanceDetailsScreen() {
     return true;
   };
 
-  // ✅ Check-In Handler
   const handleConfirmAction = async () => {
     if (!qrCode || !attendeeData) return;
     
     const activityInfo = getActivityInfo(selectedActivity);
     
     if (checkInHistory[selectedActivity]) {
-      Alert.alert("Already Marked", `${activityInfo.label} has already been marked.`);
+      Alert.alert(
+        "Already Marked Today", 
+        `${activityInfo.label} has already been marked for today (${getTodayDateString()}).`
+      );
       return;
     }
 
-    // ✅ If behalf mode is ON and attendee is FARMER, validate behalf form
     if (isBehalfMode && attendeeType === 'FARMER') {
       if (!validateBehalfForm()) {
         return;
@@ -225,16 +290,14 @@ export default function AttendanceDetailsScreen() {
     setProcessing(true);
 
     try {
-      console.log(`📝 Marking ${activityInfo.label} for ${qrCode}`);
+      console.log(`📝 Marking ${activityInfo.label} for ${qrCode} on ${getTodayDateString()}`);
       
-      // ✅ Prepare check-in data
       const checkInData: any = {
         type: selectedActivity,
         scannedBy: "Volunteer",
-        wasBehalf: false, // Default to false
+        wasBehalf: false,
       };
 
-      // ✅ Add behalf data ONLY if behalf mode is ON, attendee is FARMER, and form is filled
       if (isBehalfMode && attendeeType === 'FARMER') {
         checkInData.wasBehalf = true;
         checkInData.behalfName = behalfName.trim();
@@ -251,31 +314,36 @@ export default function AttendanceDetailsScreen() {
       if (!response.success) {
         if (response.alreadyCheckedIn) {
           Alert.alert("Already Checked In", response.message);
-          const updatedHistory = { ...checkInHistory, [selectedActivity]: true };
+          
+          const refreshedData = await scanApi.universalLookup(qrCode);
+          const allCheckIns = refreshedData.data.todaysCheckIns || [];
+          setTodaysCheckIns(allCheckIns);
+          const updatedHistory = buildCheckInHistoryFromToday(allCheckIns);
           setCheckInHistory(updatedHistory);
+          
           setProcessing(false);
           return;
         }
         throw new Error(response.message || 'Check-in failed');
       }
       
-      // ✅ Update local history
-      const updatedHistory = { ...checkInHistory, [selectedActivity]: true };
+      const refreshedData = await scanApi.universalLookup(qrCode);
+      const allCheckIns = refreshedData.data.todaysCheckIns || [];
+      setTodaysCheckIns(allCheckIns);
+      
+      const updatedHistory = buildCheckInHistoryFromToday(allCheckIns);
       setCheckInHistory(updatedHistory);
       
-      // ✅ Show success toast
       const successMsg = isBehalfMode && attendeeType === 'FARMER'
         ? `✅ ${activityInfo.label} marked for ${behalfName}! (On behalf)`
         : `✅ ${activityInfo.label} marked for ${attendeeData.name}!`;
       showSuccessToast(successMsg);
       
-      // ✅ Auto-select next incomplete activity
-      const nextActivity = getNextIncompleteActivity(updatedHistory);
-      if (nextActivity) {
-        setSelectedActivity(nextActivity);
+      const suggested = getSuggestedActivity(updatedHistory);
+      if (suggested && suggested !== selectedActivity) {
+        setSelectedActivity(suggested);
       }
       
-      // ✅ If all complete, navigate back after 2.5 seconds
       if (allActivitiesComplete(updatedHistory)) {
         setTimeout(() => {
           router.back();
@@ -293,10 +361,53 @@ export default function AttendanceDetailsScreen() {
     }
   };
 
+  const handleEditCheckIn = (checkIn: TodaysCheckIn) => {
+    console.log('✏️ Opening edit modal for:', checkIn);
+    setSelectedCheckInForEdit({
+      id: checkIn.id,
+      type: checkIn.type,
+    });
+    setEditModalVisible(true);
+  };
+
+  const handleConfirmEdit = async (newType: 'lunch' | 'dinner' | 'session') => {
+    if (!selectedCheckInForEdit) return;
+
+    try {
+      console.log(`✏️ Editing check-in ${selectedCheckInForEdit.id} from ${selectedCheckInForEdit.type} to ${newType}`);
+
+      const response = await scanApi.editCheckIn(
+        selectedCheckInForEdit.id,
+        newType,
+        'Volunteer'
+      );
+
+      console.log('✅ Edit response:', response);
+
+      const updatedData = await scanApi.universalLookup(qrCode);
+      const allCheckIns = updatedData.data.todaysCheckIns || [];
+      setTodaysCheckIns(allCheckIns);
+      
+      const updatedHistory = buildCheckInHistoryFromToday(allCheckIns);
+      setCheckInHistory(updatedHistory);
+
+      Alert.alert(
+        'Success',
+        `Check-in updated from ${selectedCheckInForEdit.type} to ${newType}`
+      );
+    } catch (error: any) {
+      console.error('❌ Edit failed:', error);
+      Alert.alert('Error', error.message || 'Failed to edit check-in');
+      throw error;
+    }
+  };
+
   const styles = createStyles(theme);
   const allComplete = allActivitiesComplete(checkInHistory);
 
-  // ✅ Success Toast Component
+  // ✅ Check if behalf button should be disabled (entry already completed)
+  const isBehalfButtonDisabled = checkInHistory.entry === true;
+
   const SuccessToast = () => {
     if (!successMessage) return null;
     
@@ -344,12 +455,13 @@ export default function AttendanceDetailsScreen() {
     );
   }
 
+  const todayDate = getTodayDateString();
+  const displayCheckIns = todaysCheckIns.filter(c => c.checkInDate === todayDate);
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
-      {/* Success Toast */}
       <SuccessToast />
       
-      {/* Header */}
       <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <Ionicons name="arrow-back" size={moderateScale(24)} color={theme.text} />
@@ -365,7 +477,6 @@ export default function AttendanceDetailsScreen() {
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-        {/* Photo */}
         <View style={styles.photoContainer}>
           {attendeeType === 'FARMER' && attendeeData.photoUrl ? (
             <Image
@@ -383,13 +494,11 @@ export default function AttendanceDetailsScreen() {
           )}
         </View>
 
-        {/* Name & Badge */}
         <View style={styles.nameSection}>
           <Text style={[styles.userName, { color: theme.text }]}>
             {attendeeData.name}
           </Text>
           
-          {/* QR Code Badge */}
           <View style={[styles.qrBadge, { backgroundColor: theme.primary + '15' }]}>
             <Ionicons name="qr-code" size={moderateScale(14)} color={theme.primary} />
             <Text style={[styles.qrText, { color: theme.primary }]}>
@@ -397,7 +506,6 @@ export default function AttendanceDetailsScreen() {
             </Text>
           </View>
           
-          {/* Guest Category Badge */}
           {attendeeType === 'GUEST' && (
             <View style={[styles.categoryBadge, { 
               backgroundColor: attendeeData.category === 'DELEGATE' ? theme.primary + '15' :
@@ -414,7 +522,6 @@ export default function AttendanceDetailsScreen() {
             </View>
           )}
           
-          {/* Guest Assignment Status */}
           {attendeeType === 'GUEST' && !attendeeData.isAssigned && (
             <View style={[styles.unassignedBadge, { backgroundColor: theme.warning + '15' }]}>
               <Ionicons name="information-circle" size={moderateScale(16)} color={theme.warning} />
@@ -425,17 +532,16 @@ export default function AttendanceDetailsScreen() {
           )}
         </View>
 
-        {/* ✅ All Complete Banner */}
         {allComplete && (
           <View style={[styles.completeBanner, { backgroundColor: theme.success + '15' }]}>
             <Ionicons name="checkmark-circle" size={moderateScale(24)} color={theme.success} />
             <Text style={[styles.completeText, { color: theme.success }]}>
-              All Activities Completed! 🎉
+              All Activities Completed Today! 🎉
             </Text>
           </View>
         )}
 
-        {/* ✅ BEHALF TOGGLE BUTTON (Only for Farmers, Only when NOT all complete) */}
+        {/* ✅ UPDATED: Behalf Toggle Section - Disabled after entry check-in */}
         {!allComplete && attendeeType === 'FARMER' && (
           <View style={styles.behalfToggleSection}>
             <TouchableOpacity
@@ -444,18 +550,20 @@ export default function AttendanceDetailsScreen() {
                 { 
                   backgroundColor: isBehalfMode ? theme.primary : theme.card,
                   borderColor: isBehalfMode ? theme.primary : theme.border,
+                  opacity: isBehalfButtonDisabled ? 0.5 : 1,
                 }
               ]}
-              onPress={() => setIsBehalfMode(!isBehalfMode)}
+              onPress={() => !isBehalfButtonDisabled && setIsBehalfMode(!isBehalfMode)}
+              disabled={isBehalfButtonDisabled}
             >
               <View style={[
                 styles.behalfToggleIcon,
                 { backgroundColor: isBehalfMode ? '#FFFFFF' : theme.primary + '15' }
               ]}>
                 <Ionicons 
-                  name={isBehalfMode ? "person-add" : "person-add-outline"} 
+                  name={isBehalfButtonDisabled ? "lock-closed" : (isBehalfMode ? "person-add" : "person-add-outline")} 
                   size={moderateScale(20)} 
-                  color={isBehalfMode ? theme.primary : theme.primary} 
+                  color={isBehalfButtonDisabled ? theme.mutedText : theme.primary} 
                 />
               </View>
               <View style={styles.behalfToggleTextContainer}>
@@ -463,30 +571,32 @@ export default function AttendanceDetailsScreen() {
                   styles.behalfToggleTitle,
                   { color: isBehalfMode ? '#FFFFFF' : theme.text }
                 ]}>
-                  {isBehalfMode ? 'Checking in on behalf' : 'Check-in on behalf'}
+                  {isBehalfButtonDisabled 
+                    ? 'Behalf mode locked' 
+                    : (isBehalfMode ? 'Checking in on behalf' : 'Check-in on behalf')}
                 </Text>
                 <Text style={[
                   styles.behalfToggleSubtitle,
                   { color: isBehalfMode ? 'rgba(255,255,255,0.8)' : theme.mutedText }
                 ]}>
-                  {isBehalfMode ? 'Mark attendance for someone else' : 'Tap to enable behalf mode'}
+                  {isBehalfButtonDisabled 
+                    ? 'Entry already completed - behalf mode unavailable' 
+                    : (isBehalfMode ? 'Mark attendance for someone else' : 'Tap to enable behalf mode')}
                 </Text>
               </View>
               <Ionicons 
-                name={isBehalfMode ? "checkmark-circle" : "chevron-forward"} 
+                name={isBehalfButtonDisabled ? "lock-closed" : (isBehalfMode ? "checkmark-circle" : "chevron-forward")} 
                 size={moderateScale(24)} 
-                color={isBehalfMode ? '#FFFFFF' : theme.mutedText} 
+                color={isBehalfButtonDisabled ? theme.mutedText : (isBehalfMode ? '#FFFFFF' : theme.mutedText)} 
               />
             </TouchableOpacity>
 
-            {/* ✅ Behalf Form (Shows when isBehalfMode is TRUE) */}
-            {isBehalfMode && (
+            {isBehalfMode && !isBehalfButtonDisabled && (
               <View style={[styles.behalfForm, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Text style={[styles.behalfFormTitle, { color: theme.text }]}>
                   Behalf Person Details
                 </Text>
 
-                {/* Name Input */}
                 <View style={styles.inputGroup}>
                   <Text style={[styles.inputLabel, { color: theme.mutedText }]}>
                     Full Name <Text style={{ color: theme.danger }}>*</Text>
@@ -507,7 +617,6 @@ export default function AttendanceDetailsScreen() {
                   />
                 </View>
 
-                {/* Mobile Input */}
                 <View style={styles.inputGroup}>
                   <Text style={[styles.inputLabel, { color: theme.mutedText }]}>
                     Mobile Number <Text style={{ color: theme.danger }}>*</Text>
@@ -530,7 +639,6 @@ export default function AttendanceDetailsScreen() {
                   />
                 </View>
 
-                {/* Gender Selection */}
                 <View style={styles.inputGroup}>
                   <Text style={[styles.inputLabel, { color: theme.mutedText }]}>
                     Gender <Text style={{ color: theme.danger }}>*</Text>
@@ -570,7 +678,6 @@ export default function AttendanceDetailsScreen() {
           </View>
         )}
 
-        {/* ✅ Activity Selection Grid */}
         {!allComplete && (
           <View style={styles.activitySelectionContainer}>
             <Text style={[styles.activitySelectionTitle, { color: theme.text }]}>
@@ -621,10 +728,9 @@ export default function AttendanceDetailsScreen() {
           </View>
         )}
 
-        {/* Activity Status Summary */}
         <View style={styles.activityStatusContainer}>
           <Text style={[styles.activityStatusTitle, { color: theme.text }]}>
-            Activity Status
+            Activity Status (Today: {todayDate})
           </Text>
           <View style={styles.activityStatusGrid}>
             {(['entry', 'lunch', 'dinner', 'session'] as ActivityType[]).map((activity) => {
@@ -645,7 +751,111 @@ export default function AttendanceDetailsScreen() {
           </View>
         </View>
 
-        {/* Details Grid */}
+        {displayCheckIns.length > 0 && (
+          <View style={styles.todaysCheckInsSection}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              Today's Check-ins ({todayDate})
+            </Text>
+            
+            {displayCheckIns.map((checkIn) => {
+              const activityInfo = getActivityInfo(checkIn.type);
+              const canEdit = checkIn.type !== 'entry';
+              
+              return (
+                <View 
+                  key={checkIn.id} 
+                  style={[
+                    styles.checkInItem, 
+                    { 
+                      backgroundColor: theme.card,
+                      borderLeftColor: activityInfo.color,
+                    }
+                  ]}
+                >
+                  <View style={[
+                    styles.checkInIconContainer,
+                    { backgroundColor: activityInfo.color + '15' }
+                  ]}>
+                    <Ionicons 
+                      name={activityInfo.icon} 
+                      size={moderateScale(20)} 
+                      color={activityInfo.color} 
+                    />
+                  </View>
+
+                  <View style={styles.checkInContent}>
+                    <View style={styles.checkInHeader}>
+                      <Text style={[styles.checkInType, { color: theme.text }]}>
+                        {activityInfo.label}
+                      </Text>
+                      {checkIn.wasEdited && (
+                        <View style={[
+                          styles.editedBadge,
+                          { backgroundColor: theme.warning + '15' }
+                        ]}>
+                          <Ionicons 
+                            name="create" 
+                            size={moderateScale(12)} 
+                            color={theme.warning} 
+                          />
+                          <Text style={[styles.editedBadgeText, { color: theme.warning }]}>
+                            Edited
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <Text style={[styles.checkInTime, { color: theme.mutedText }]}>
+                      {new Date(checkIn.scannedAt).toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </Text>
+
+                    {checkIn.wasEdited && checkIn.originalType && (
+                      <Text style={[styles.originalTypeText, { color: theme.mutedText }]}>
+                        Originally: {checkIn.originalType.toUpperCase()}
+                      </Text>
+                    )}
+
+                    {checkIn.wasBehalf && (
+                      <View style={[
+                        styles.behalfBadge,
+                        { backgroundColor: theme.primary + '10' }
+                      ]}>
+                        <Ionicons 
+                          name="person-add" 
+                          size={moderateScale(12)} 
+                          color={theme.primary} 
+                        />
+                        <Text style={[styles.behalfBadgeText, { color: theme.primary }]}>
+                          On Behalf
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {canEdit && (
+                    <TouchableOpacity
+                      style={[
+                        styles.editButton,
+                        { backgroundColor: theme.primary + '15' }
+                      ]}
+                      onPress={() => handleEditCheckIn(checkIn)}
+                    >
+                      <Ionicons 
+                        name="create-outline" 
+                        size={moderateScale(18)} 
+                        color={theme.primary} 
+                      />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        )}
+
         <View style={styles.detailsGrid}>
           {attendeeType === 'FARMER' ? (
             <>
@@ -725,7 +935,6 @@ export default function AttendanceDetailsScreen() {
         </View>
       </ScrollView>
 
-      {/* Action Buttons */}
       {!allComplete && (
         <View style={[styles.actionButtons, { backgroundColor: theme.surface }]}>
           <TouchableOpacity
@@ -762,6 +971,16 @@ export default function AttendanceDetailsScreen() {
           </TouchableOpacity>
         </View>
       )}
+
+      <EditCheckInModal
+        visible={editModalVisible}
+        currentType={selectedCheckInForEdit?.type || 'entry'}
+        onClose={() => {
+          setEditModalVisible(false);
+          setSelectedCheckInForEdit(null);
+        }}
+        onConfirm={handleConfirmEdit}
+      />
     </SafeAreaView>
   );
 }
@@ -925,7 +1144,6 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
     fontSize: moderateScale(16),
     fontWeight: '700',
   },
-  // ✅ NEW: Behalf Toggle Section Styles
   behalfToggleSection: {
     marginBottom: verticalScale(20),
     gap: verticalScale(12),
@@ -962,7 +1180,6 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
     fontSize: moderateScale(12),
     fontWeight: '500',
   },
-  // ✅ Behalf Form Styles
   behalfForm: {
     padding: moderateScale(16),
     borderRadius: moderateScale(12),
@@ -1069,6 +1286,90 @@ const createStyles = (theme: typeof DarkTheme) => StyleSheet.create({
   activityStatusText: {
     fontSize: moderateScale(11),
     fontWeight: '500',
+  },
+  todaysCheckInsSection: {
+    marginBottom: verticalScale(16),
+  },
+  sectionTitle: {
+    fontSize: moderateScale(16),
+    fontWeight: '700',
+    marginBottom: verticalScale(12),
+  },
+  checkInItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: moderateScale(12),
+    borderRadius: moderateScale(12),
+    marginBottom: verticalScale(8),
+    borderLeftWidth: 4,
+    gap: horizontalScale(12),
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  checkInIconContainer: {
+    width: moderateScale(40),
+    height: moderateScale(40),
+    borderRadius: moderateScale(20),
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkInContent: {
+    flex: 1,
+    gap: verticalScale(2),
+  },
+  checkInHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: horizontalScale(8),
+  },
+  checkInType: {
+    fontSize: moderateScale(15),
+    fontWeight: '700',
+  },
+  checkInTime: {
+    fontSize: moderateScale(12),
+    fontWeight: '500',
+  },
+  originalTypeText: {
+    fontSize: moderateScale(11),
+    fontWeight: '500',
+    fontStyle: 'italic',
+  },
+  editedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: horizontalScale(4),
+    paddingVertical: verticalScale(3),
+    paddingHorizontal: horizontalScale(8),
+    borderRadius: moderateScale(8),
+  },
+  editedBadgeText: {
+    fontSize: moderateScale(10),
+    fontWeight: '600',
+  },
+  behalfBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: horizontalScale(4),
+    paddingVertical: verticalScale(3),
+    paddingHorizontal: horizontalScale(8),
+    borderRadius: moderateScale(8),
+    alignSelf: 'flex-start',
+    marginTop: verticalScale(4),
+  },
+  behalfBadgeText: {
+    fontSize: moderateScale(10),
+    fontWeight: '600',
+  },
+  editButton: {
+    width: moderateScale(36),
+    height: moderateScale(36),
+    borderRadius: moderateScale(18),
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   detailsGrid: {
     flexDirection: 'row',

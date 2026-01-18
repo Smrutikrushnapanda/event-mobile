@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -12,6 +12,8 @@ import {
   PermissionsAndroid,
   Linking,
   Dimensions,
+  KeyboardAvoidingView,
+  Keyboard,
 } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
 import { launchImageLibrary, ImagePickerResponse } from 'react-native-image-picker';
@@ -27,6 +29,7 @@ const { width } = Dimensions.get('window');
 const Register = () => {
   const { theme } = useTheme();
   const router = useRouter();
+  const scrollViewRef = useRef<ScrollView>(null);
   
   const [formData, setFormData] = useState({
     name: '',
@@ -213,6 +216,9 @@ const Register = () => {
   };
 
   const handleSubmit = async () => {
+    // Dismiss keyboard before validation
+    Keyboard.dismiss();
+    
     if (!validateForm()) return;
 
     setLoading(true);
@@ -270,7 +276,11 @@ const Register = () => {
   const styles = createStyles(theme, width);
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
+    <KeyboardAvoidingView 
+      style={[styles.container, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+    >
       {/* Header with Back Button */}
       <View style={[styles.header, { backgroundColor: theme.primary }]}>
         <TouchableOpacity
@@ -288,9 +298,11 @@ const Register = () => {
       </View>
 
       <ScrollView
+        ref={scrollViewRef}
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.form}>
           {/* Photo Upload */}
@@ -564,6 +576,12 @@ const Register = () => {
                 onChangeText={(text) => handleChange('password', text)}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
+                onFocus={() => {
+                  // Scroll to make password field visible
+                  setTimeout(() => {
+                    scrollViewRef.current?.scrollToEnd({ animated: true });
+                  }, 100);
+                }}
               />
               <TouchableOpacity 
                 style={styles.eyeButton}
@@ -594,6 +612,12 @@ const Register = () => {
                 onChangeText={(text) => handleChange('confirmPassword', text)}
                 secureTextEntry={!showConfirmPassword}
                 autoCapitalize="none"
+                onFocus={() => {
+                  // Scroll to make confirm password field visible
+                  setTimeout(() => {
+                    scrollViewRef.current?.scrollToEnd({ animated: true });
+                  }, 100);
+                }}
               />
               <TouchableOpacity 
                 style={styles.eyeButton}
@@ -627,7 +651,7 @@ const Register = () => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -668,7 +692,7 @@ const createStyles = (theme: any, screenWidth: number) => StyleSheet.create({
     textAlign: 'center',
   },
   headerRightPlaceholder: {
-    width: moderateScale(32), // Same as back button for balance
+    width: moderateScale(32),
   },
   scrollView: {
     flex: 1,
@@ -724,12 +748,12 @@ const createStyles = (theme: any, screenWidth: number) => StyleSheet.create({
     textAlignVertical: 'top',
   },
   row: {
-    flexDirection: width < 768 ? 'column' : 'row',
+    flexDirection: screenWidth < 768 ? 'column' : 'row',
     justifyContent: 'space-between',
   },
   halfWidth: {
-    width: width < 768 ? '100%' : '48%',
-    marginBottom: width < 768 ? verticalScale(16) : 0,
+    width: screenWidth < 768 ? '100%' : '48%',
+    marginBottom: screenWidth < 768 ? verticalScale(16) : 0,
   },
   pickerContainer: {
     borderWidth: 1,
